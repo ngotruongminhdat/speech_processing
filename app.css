@@ -223,7 +223,7 @@ h1.chapter{text-align:center;font-size:calc(2rem * var(--rsize));margin:.4rem 0 
 .seg.cur{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
 h2.seg{font-size:calc(1.3rem * var(--rsize));font-weight:600;line-height:1.4;margin-top:1.6em}
 .s{cursor:pointer;border-radius:5px;padding:.08em 0;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .2s,box-shadow .2s}
-.s:hover{background:var(--accent-soft)}
+@media (hover:hover){.s:hover{background:var(--accent-soft)}}
 .s.on{background:var(--hi);box-shadow:0 0 0 2px var(--hi-ring)}
 :root.theme-contrast .s.on{color:#000}
 /* màu tô câu đang đọc do người dùng chọn (mặc định: vàng theo nền) */
@@ -296,6 +296,7 @@ dialog.set-panel.help-panel{margin:auto;width:min(560px,calc(100vw - 1.6rem));ma
 .help-panel h2{font:700 1.15rem var(--ui);margin:0 0 .6rem}
 .help-panel ul{margin:.2rem 0 0;padding-left:1.15rem}
 .help-panel li{margin:.3rem 0}
+.help-panel a{color:inherit;text-decoration-thickness:.09em;text-underline-offset:.15em}
 
 /* ---- bảng cài đặt ---- */
 dialog.set-panel{margin:3.6rem .9rem auto auto;width:min(300px,calc(100vw - 1.8rem));max-height:calc(100dvh - 4.4rem);overflow-y:auto;overscroll-behavior:contain;background:var(--card);color:var(--ink);border:1px solid var(--line);
@@ -342,6 +343,12 @@ dialog.set-panel::backdrop{background:rgba(0,0,0,.28)}
 #sMode small{font:600 .72rem var(--ui);letter-spacing:.1em;text-transform:uppercase;opacity:.85}
 #simple :focus-visible{outline:5px solid #ffd23e;outline-offset:-9px}
 #simple #sMain:focus-visible{outline-color:#1a5fd0}
+/* màn hình hẹp: thu chữ ô thông tin để không bị cắt */
+@media (max-width:360px){
+  #sInfo small{font-size:.68rem;letter-spacing:.06em}
+  #sInfo b{font-size:1.25rem !important}
+  #sInfo span{font-size:.9rem;-webkit-line-clamp:1}
+}
 /* điện thoại cầm ngang: màn hình thấp, xếp biểu tượng và chữ trên một hàng */
 @media (max-height:500px){
   #simple{gap:8px;grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,.7fr)}
