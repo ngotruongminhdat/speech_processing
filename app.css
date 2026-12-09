@@ -360,6 +360,9 @@ dialog.set-panel::backdrop{background:rgba(0,0,0,.28)}
   #sInfo small{font-size:.68rem;letter-spacing:.06em}
   #sInfo b{font-size:1.25rem !important}
   #sInfo span{font-size:.9rem;-webkit-line-clamp:1}
+  #simple .sb{font-size:.85rem;padding:.3rem .4rem}
+  #simple #sVoice .ic{font-size:1.1rem}
+  #sMode small{font-size:.72rem}
 }
 /* điện thoại cầm ngang: màn hình thấp, xếp biểu tượng và chữ trên một hàng */
 @media (max-height:500px){

@@ -1435,7 +1435,7 @@ function renderSimple() {
     const m = S_MODES[sModeNow()];
     set('#sPrev', m.prev); set('#sNext', m.next);
     $('#sMode').hidden = false;
-    $('#sMode').innerHTML = `Đổi chức năng<small>đang chọn: ${esc(m.name.toLowerCase())}</small>`;
+    $('#sMode').innerHTML = `Đổi chức năng<small>${esc(m.name.toLowerCase())}</small>`;
     $('#sMode').setAttribute('aria-label', `Đổi chức năng hai nút lùi và tới. Đang là ${m.prev.toLowerCase()} và ${m.next.toLowerCase()}`);
     set('#sMain', audio.paused ? 'Phát' : 'Tạm dừng', audio.paused ? '▶' : '⏸');
     $('#sAlt').textContent = 'Chọn sách khác';
