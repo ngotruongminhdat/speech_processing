@@ -675,7 +675,7 @@ const P = {
   marks: (n) => (n ? `Cuốn này có ${n} dấu trang.` : 'Cuốn này chưa có dấu trang.'),
   markAt: (k, n) => `Dấu trang ${k} trên ${n}.`,
   mode: (m) => `Nút bên trái bây giờ là ${m.prev.toLowerCase()}, nút bên phải là ${m.next.toLowerCase()}.`,
-  guideMid: (m) => `Hướng dẫn: ở giữa màn hình, bên trái là ${m.prev.toLowerCase()}, bên phải là ${m.next.toLowerCase()}.`,
+  modeReset: () => `Sau một phút không chạm, hai nút này tự trở về lùi và tới ${TIME_STEP} giây.`,
   guideMain: (paused) => `Nút lớn nhất bên dưới là ${paused ? 'phát' : 'tạm dừng'}.`,
   guideModes: (list) => `Ở hàng dưới cùng, nút bên trái đổi chức năng hai nút lùi và tới: ${list.map((k) => S_MODES[k].name.toLowerCase()).join(', ')}.`,
 };
@@ -727,7 +727,8 @@ function promptList() {
   for (const r of $$('#speed option').map((o) => Number(o.value))) { out.add(P.rate(r)); out.add(P.rateNow(r)); }
   for (let n = 1; n <= SLEEP_CLIPS; n++) { out.add(P.sleepIn(n)); out.add(`Sẽ tự dừng sau ${n} phút.`); }
   for (let n = 0; n <= MARK_CLIPS; n++) { out.add(P.marks(n)); for (let k = 1; k <= n; k++) out.add(P.markAt(k, n)); }
-  for (const m of Object.values(S_MODES)) { out.add(P.mode(m)); out.add(P.guideMid(m)); }
+  for (const m of Object.values(S_MODES)) out.add(P.mode(m));
+  out.add(P.modeReset());
   for (const paused of [true, false]) out.add(P.guideMain(paused));
   for (const list of [['time', 'unit', 'rate', 'mark', 'sleep'], ['time', 'rate', 'mark', 'sleep']]) out.add(P.guideModes(list));
   return [...out];
@@ -735,7 +736,7 @@ function promptList() {
 window.snPrompts = promptList;
 
 // Trả lời câu hỏi "đang ở đâu": sách, phần, thời điểm, tốc độ, hẹn giờ.
-function whereAmI(extra = '') {
+function whereAmI(extra = '', lead = '') {
   if (!R.book || !R.unit) return;
   const many = R.book.units.length > 1;
   const ready = readyUnits(R.book);
@@ -747,7 +748,7 @@ function whereAmI(extra = '') {
   ];
   if (sleepAtEnd) parts.push('Sẽ tự dừng khi hết phần này.');
   else if (sleepEnd) parts.push(P.sleepIn(Math.max(1, Math.ceil((sleepEnd - Date.now()) / 60000))));
-  announce(parts.join(' ') + (typeof extra === 'string' ? extra : ''));
+  announce(lead + parts.join(' ') + (typeof extra === 'string' ? extra : ''));
 }
 
 const R = { book: null, unit: null, voice: null, sents: [], cur: -1, objectUrl: null, token: 0, userScrollAt: 0, pendingSeek: null, quietSeek: false,
@@ -1392,9 +1393,18 @@ const S_MODES = {
 let sMode = 'time';
 const sModeList = () => (R.book && readyUnits(R.book).length > 1 ? ['time', 'unit', 'rate', 'mark', 'sleep'] : ['time', 'rate', 'mark', 'sleep']);
 const sModeNow = () => (sModeList().includes(sMode) ? sMode : 'time');
+// Người không nhìn màn hình dễ quên hai nút đang làm gì. Sau một phút không chạm, hai nút tự trở về
+// lùi và tới 30 giây, nên trạng thái mặc định luôn đoán được. (window.snModeIdle: để kiểm thử rút ngắn thời gian chờ)
+let sModeTimer = 0;
+function armSimpleMode() {
+  clearTimeout(sModeTimer);
+  if (sMode !== 'time') sModeTimer = setTimeout(() => { sMode = 'time'; renderSimple(); }, window.snModeIdle || 60000);
+}
+function resetSimpleMode() { sMode = 'time'; clearTimeout(sModeTimer); }
 function cycleSimpleMode() {
   const list = sModeList();
   sMode = list[(list.indexOf(sModeNow()) + 1) % list.length];
+  armSimpleMode();
   renderSimple();
   const m = S_MODES[sMode];
   const extra = sMode === 'unit' ? P.partOf(readyUnits(R.book).findIndex((u) => u.no === R.unit.no) + 1, readyUnits(R.book).length)
@@ -1414,7 +1424,7 @@ function renderSimple() {
   document.body.classList.toggle('simple', on);
   $('#simple').hidden = !on;
   $('#skip').hidden = on;
-  for (const v of $$('.view')) v.inert = on;      // phần giao diện đầy đủ nằm bên dưới: không cho focus lọt vào
+  for (const v of $$('.view')) v.inert = on || !$('#welcome').hidden;      // phần giao diện đầy đủ nằm bên dưới: không cho focus lọt vào
   if (!on || !catalog) return;
   $('#sVoice').hidden = !SpeechRec;
   const books = simpleBooks();
@@ -1425,7 +1435,7 @@ function renderSimple() {
     const m = S_MODES[sModeNow()];
     set('#sPrev', m.prev); set('#sNext', m.next);
     $('#sMode').hidden = false;
-    $('#sMode').innerHTML = `<small>Lùi và tới theo</small>${m.name}`;
+    $('#sMode').innerHTML = `Đổi chức năng<small>${esc(m.name.toLowerCase())}</small>`;
     $('#sMode').setAttribute('aria-label', `Đổi chức năng hai nút lùi và tới. Đang là ${m.prev.toLowerCase()} và ${m.next.toLowerCase()}`);
     set('#sMain', audio.paused ? 'Phát' : 'Tạm dừng', audio.paused ? '▶' : '⏸');
     $('#sAlt').textContent = 'Chọn sách khác';
@@ -1447,6 +1457,8 @@ function renderSimple() {
 }
 function setSimple(on) {
   store.set('simple', on ? '1' : '0');
+  $('#welcome').hidden = true;
+  resetSimpleMode();
   if (!on) { stopPrompts(); try { speechSynthesis.cancel(); } catch { /* không có */ } audio.volume = 1; }
   renderSimple();
   if (on) {
@@ -1470,6 +1482,7 @@ function simpleStep(dir) {
     renderSimple();
     return announce(bookSpeech(books[sIdx], sIdx, books.length), false);
   }
+  armSimpleMode();
   if (sModeNow() === 'rate') return nudgeRate(dir);
   if (sModeNow() === 'mark') return dir < 0 ? stepMark(1, true) : toggleMark();
   if (sModeNow() === 'sleep') {
@@ -1503,13 +1516,14 @@ function simpleMain() {
 }
 function simpleAlt() {
   if (!simpleListening()) return setSimple(false);
+  resetSimpleMode();
   location.hash = '#/';
 }
 // Nút trên cùng là hướng dẫn sử dụng bằng lời, nghe lại được bất cứ lúc nào: đang ở đâu, rồi từng nút làm gì.
 $('#sInfo').addEventListener('click', () => {
   if (simpleListening()) {
     const m = S_MODES[sModeNow()];
-    return whereAmI(` ${P.guideMid(m)} ${P.guideMain(audio.paused)} ${P.guideModes(sModeList())}${SpeechRec ? ' Nút ở giữa để ra lệnh bằng giọng nói.' : ''} Nút bên phải để chọn sách khác. Ứng dụng tự nhớ chỗ bạn đang nghe.`);
+    return whereAmI(` ${P.guideMain(audio.paused)} ${P.guideModes(sModeList())} ${P.modeReset()}${SpeechRec ? ' Nút ở giữa để ra lệnh bằng giọng nói.' : ''} Nút bên phải để chọn sách khác. Ứng dụng tự nhớ chỗ bạn đang nghe.`, `${P.mode(m)} `);
   }
   const books = simpleBooks();
   if (books.length) {
@@ -1523,6 +1537,15 @@ $('#sMain').addEventListener('click', simpleMain);
 $('#sAlt').addEventListener('click', simpleAlt);
 $('#sMode').addEventListener('click', cycleSimpleMode);
 $('#simpleOn').addEventListener('click', () => setSimple(true));
+// Lần mở đầu tiên: hỏi cách dùng trên một màn hình chỉ có hai nút. Trình duyệt không cho phát tiếng trước khi
+// người dùng chạm, nên nút "không cần nhìn" chiếm gần hết màn hình: chạm đâu cũng trúng, và ứng dụng nói ngay sau đó.
+function showWelcome() {
+  $('#welcome').hidden = false;
+  renderSimple();
+  $('#wSimple').focus();
+}
+$('#wSimple').addEventListener('click', () => setSimple(true));
+$('#wFull').addEventListener('click', () => setSimple(false));
 
 // ================= NHẬP SÁCH CỦA RIÊNG NGƯỜI DÙNG =================
 // Người dùng chọn một file zip chứa sách nói DAISY (2.02 hoặc 3). File được đọc ngay trên máy
@@ -1826,6 +1849,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveP
     return;
   }
   await route();
+  if (store.get('simple') == null) showWelcome();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

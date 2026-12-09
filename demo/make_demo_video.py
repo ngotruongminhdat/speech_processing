@@ -156,7 +156,8 @@ async def record(durations, sample_zip):
         ctx = await browser.new_context(viewport={"width": 390, "height": 844}, locale="vi-VN",
                                         record_video_dir=str(OUT / "raw"), record_video_size={"width": 390, "height": 844})
         await ctx.add_init_script(MOCK_RECOGNIZER + TAP_MARK +
-                                  "if (!localStorage.getItem('sn:autoplay')) localStorage.setItem('sn:autoplay', '\"0\"');")
+                                  "if (!localStorage.getItem('sn:autoplay')) localStorage.setItem('sn:autoplay', '\"0\"');"
+                                  "if (!localStorage.getItem('sn:simple')) localStorage.setItem('sn:simple', '\"0\"');")
         page = await ctx.new_page()
         t0 = time.monotonic()
         wait = page.wait_for_timeout

@@ -340,7 +340,19 @@ dialog.set-panel::backdrop{background:rgba(0,0,0,.28)}
 #simple #sMain:active{background:#f0c35a}
 #sMain .ic{font-size:4rem}
 #simple .sb{font-size:1.1rem;border-width:2px;gap:0}
-#sMode small{font:600 .72rem var(--ui);letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+#sMode small{font:600 .8rem var(--ui);opacity:.85}
+/* ---- lần mở đầu tiên: chọn cách dùng ---- */
+#welcome{position:fixed;inset:0;z-index:80;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;background:#140c07;color:#fff8ee;
+  font-family:var(--ui);padding:calc(14px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+#welcome h2{margin:0;padding:.3rem 0;text-align:center;font:600 1.2rem/1.3 var(--serif)}
+#welcome button{border-radius:22px;border:3px solid #fff8ee;cursor:pointer;font:700 1.1rem/1.3 var(--ui);padding:1rem;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#wSimple{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;background:#fff8ee;color:#2b1408}
+#wSimple b{font-size:1.9rem;line-height:1.2}
+#wSimple span{font-weight:500;font-size:1.05rem;max-width:22rem}
+#wFull{min-height:64px;background:#2e1c11;color:#fff8ee}
+#welcome :focus-visible{outline:5px solid #1a5fd0;outline-offset:-9px}
+#wFull:focus-visible{outline-color:#ffd23e}
 #simple :focus-visible{outline:5px solid #ffd23e;outline-offset:-9px}
 #simple #sMain:focus-visible{outline-color:#1a5fd0}
 /* màn hình hẹp: thu chữ ô thông tin để không bị cắt */
@@ -348,6 +360,9 @@ dialog.set-panel::backdrop{background:rgba(0,0,0,.28)}
   #sInfo small{font-size:.68rem;letter-spacing:.06em}
   #sInfo b{font-size:1.25rem !important}
   #sInfo span{font-size:.9rem;-webkit-line-clamp:1}
+  #simple .sb{font-size:.85rem;padding:.3rem .4rem}
+  #simple #sVoice .ic{font-size:1.1rem}
+  #sMode small{font-size:.72rem}
 }
 /* điện thoại cầm ngang: màn hình thấp, xếp biểu tượng và chữ trên một hàng */
 @media (max-height:500px){

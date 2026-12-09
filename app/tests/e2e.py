@@ -16,6 +16,7 @@ from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8931/"
 SLUG = "lao-hac"
+SEEN_WELCOME = """try { if (localStorage.getItem('sn:simple') == null) localStorage.setItem('sn:simple', '"0"'); } catch (e) {}"""
 results = []
 
 
@@ -68,6 +69,8 @@ async def main():
           start() { setTimeout(() => { this.onstart && this.onstart();
             setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: window.snSay || 'Thạch Lam.' }]] }); this.onend && this.onend(); }, 150); }, 20); }
           abort() { this.onend && this.onend(); } };""")
+        # người dùng đã qua màn hình chào của lần mở đầu tiên; màn hình đó được thử riêng ở cuối
+        await ctx.add_init_script(SEEN_WELCOME)
         if "127.0.0.1" in BASE:
             # bìa cuốn giữa kỳ chỉ có trên trang đã deploy (thư mục build/), bản lắp cục bộ không có
             await ctx.route("**/build/cover.jpg", lambda r: r.fulfill(status=200, content_type="image/jpeg", body=b""))
@@ -743,7 +746,8 @@ async def main():
         await page.click("#sInfo")
         await page.wait_for_timeout(150)
         w = await said()
-        check("chế độ đơn giản: nút trên cùng đọc đang ở đâu rồi đọc hướng dẫn", "Chí Phèo" in w and "Đang nghe tới" in w and "Hướng dẫn:" in w, w)
+        check("chế độ đơn giản: nút trên cùng đọc hai nút giữa đang làm gì, đang ở đâu, rồi đọc hướng dẫn",
+              w.startswith("Nút bên trái bây giờ là lùi 30 giây") and "Chí Phèo" in w and "Đang nghe tới" in w and "Nút lớn nhất bên dưới" in w, w)
         await page.click("#sMain")
         await page.wait_for_timeout(200)
         check("chế độ đơn giản: chạm lần nữa thì tạm dừng và nói Tạm dừng",
@@ -1275,8 +1279,65 @@ async def main():
         check("không có lỗi JavaScript trong suốt phiên", not errors, "; ".join(errors[:3]))
         await ctx.close()
 
+        print("Lần mở đầu tiên: chọn cách dùng")
+        ctx3 = await browser.new_context(viewport={"width": 390, "height": 844}, locale="vi-VN", service_workers="block")
+        if "127.0.0.1" in BASE:
+            await ctx3.route("**/build/cover.jpg", lambda r: r.fulfill(status=200, content_type="image/jpeg", body=b""))
+        p3 = await ctx3.new_page()
+        await p3.goto(BASE)
+        await p3.wait_for_selector("#welcome:not([hidden])")
+        st = await p3.evaluate("""() => { const r = document.querySelector('#wSimple').getBoundingClientRect();
+            return { focus: document.activeElement.id, inert: document.querySelector('#view-library').inert,
+                     share: Math.round(100 * r.width * r.height / (innerWidth * innerHeight)) }; }""")
+        check("lần mở đầu tiên hiện màn hình chọn cách dùng, nút không cần nhìn chiếm phần lớn màn hình",
+              st["focus"] == "wSimple" and st["inert"] and st["share"] > 60, str(st))
+        await p3.click("#wFull")
+        st = await p3.evaluate("""() => ({ welcome: document.querySelector('#welcome').hidden, simple: document.querySelector('#simple').hidden,
+            inert: document.querySelector('#view-library').inert })""")
+        check("chọn giao diện đầy đủ: vào thẳng thư viện", st["welcome"] and st["simple"] and not st["inert"], str(st))
+        await p3.reload()
+        await p3.wait_for_selector("#bookList li")
+        await p3.wait_for_timeout(300)
+        check("lần mở sau không hỏi lại", await p3.is_hidden("#welcome"))
+        await p3.evaluate("localStorage.removeItem('sn:simple')")
+        await p3.reload()
+        await p3.wait_for_selector("#welcome:not([hidden])")
+        await p3.mouse.click(195, 420)       # chạm vào giữa màn hình, không cần nhắm vào đâu
+        await p3.wait_for_function("window.snSpoken.length > 0", timeout=5000)
+        sp = await p3.evaluate("window.snSpoken[0]")
+        check("chạm giữa màn hình: bật chế độ chạm đơn giản và ứng dụng nói ngay",
+              not await p3.is_hidden("#simple") and await p3.is_hidden("#welcome") and sp.startswith("Chế độ chạm đơn giản."), sp[:60])
+        for _ in range(14):
+            if "Truyện Kiều" in await p3.inner_text("#sInfo b"):
+                break
+            await p3.click("#sNext")
+        await p3.click("#sMain")
+        await p3.wait_for_function(f"!{AUDIO}.paused && {AUDIO}.currentSrc.includes('truyen-kieu')", timeout=20000)
+        label = " ".join((await p3.inner_text("#sMode")).split())
+        check("nút góc trái ghi rõ là đổi chức năng, kèm chức năng đang chọn", "Đổi chức năng" in label and "30 giây" in label, label)
+        await p3.click("#sMode")
+        await p3.click("#sMode")
+        await p3.click("#sInfo")
+        await p3.wait_for_timeout(150)
+        sp = await p3.evaluate("window.snSpoken.at(-1)")
+        check("ô trên cùng nói ngay từ câu đầu là hai nút giữa đang làm gì",
+              sp.startswith("Nút bên trái bây giờ là chậm hơn, nút bên phải là nhanh hơn.") and "tự trở về lùi và tới 30 giây" in sp, sp[:70])
+        await p3.evaluate("window.snModeIdle = 400")
+        await p3.click("#sNext")
+        was = await p3.inner_text("#sPrev b")
+        try:
+            await p3.wait_for_function("document.querySelector('#sPrev b').textContent === 'Lùi 30 giây'", timeout=3000)
+        except Exception:
+            pass
+        now = await p3.inner_text("#sPrev b")
+        check("không chạm một lúc thì hai nút tự trở về lùi và tới 30 giây", was == "Chậm hơn" and now == "Lùi 30 giây", f"{was} -> {now}")
+        missing = await p3.evaluate("window.snMissing")
+        check("lời nhắc mới đều có bản thu sẵn", not missing, str(missing[:3]))
+        await ctx3.close()
+
         print("Service worker")
         ctx2 = await browser.new_context(viewport={"width": 390, "height": 844}, locale="vi-VN")
+        await ctx2.add_init_script(SEEN_WELCOME)
         page2 = await ctx2.new_page()
         await page2.goto(BASE, wait_until="networkidle")
         await page2.evaluate("navigator.serviceWorker.ready.then(() => true)")
